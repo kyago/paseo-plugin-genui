@@ -1,4 +1,4 @@
-import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -351,6 +351,41 @@ describe("paseo-plugin-genui core, instructions, and gallery", () => {
       await rm(testRoot, { recursive: true, force: true });
     }
   });
+  it("finds a relative path in a repository below the workspace, unless copies differ", async () => {
+    const workspace = await realpath(await mkdtemp(path.join(os.tmpdir(), "genui-nested-")));
+    const put = async (file: string, text: string) => {
+      await mkdir(path.dirname(path.join(workspace, file)), { recursive: true });
+      await writeFile(path.join(workspace, file), text, "utf8");
+    };
+    try {
+      await put("web/.git/HEAD", "");
+      await put("web/src/a.ts", "a");
+      await put("web/src/same.ts", "same");
+      await put("web/src/b.ts", "main");
+      await put(".claude/worktrees/x/.git", "gitdir: elsewhere");
+      await put(".claude/worktrees/x/src/same.ts", "same");
+      await put(".claude/worktrees/x/src/b.ts", "changed");
+      await put("plain/src/c.ts", "not a repository");
+      await symlink("/etc/hosts", path.join(workspace, "web/src/link.ts"));
+      const mockPaseo = {
+        agents: { ref: () => ({ current: () => ({ cwd: workspace }), refresh: async () => null }) },
+      } as unknown as PaseoApi;
+      const load = (file: string) => loadAgentFile(mockPaseo, "agent_nested_test", file, { raw: true });
+
+      expect(await load("src/a.ts")).toEqual({ ok: true, value: "a" });
+      expect(await load("src/same.ts")).toEqual({ ok: true, value: "same" });
+      const differ = await load("src/b.ts");
+      expect(differ).toMatchObject({ ok: false });
+      expect(JSON.stringify(differ)).toContain(path.join(workspace, "web/src/b.ts"));
+      expect(JSON.stringify(differ)).toContain(path.join(workspace, ".claude/worktrees/x/src/b.ts"));
+      expect(await load("src/c.ts")).toEqual({ ok: false, error: "file not found" });
+      expect((await load("src/link.ts")).ok).toBe(false);
+      expect((await load("../src/a.ts")).ok).toBe(false);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+
   it("loads files from extra folders only once they are added in settings", async () => {
     const folder = path.join(os.homedir(), `.genui-extra-folder-test-${Date.now()}`);
     await mkdir(folder, { recursive: true });

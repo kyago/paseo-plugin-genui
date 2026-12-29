@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Action, Value } from "../shared/core/types";
 import { DEFAULT_MONO_FONT, resolveTypography, type HostTypography } from "../shared/logic/font";
 import type { Tone } from "../shared/logic/values";
@@ -72,6 +72,13 @@ function sameTypography(a: HostTypography, b: HostTypography): boolean {
     a.contentFontSize === b.contentFontSize &&
     a.codeFontSize === b.codeFontSize
   );
+}
+
+/** The host passes a new theme object on every render; keep the first one until a value in it changes. */
+export function useStableTheme(theme: PluginTheme): PluginTheme {
+  const stable = useRef(theme);
+  if (stable.current !== theme && JSON.stringify(stable.current) !== JSON.stringify(theme)) stable.current = theme;
+  return stable.current;
 }
 
 export function useTypography(theme: PluginTheme, platform: "ios" | "android" | "web"): HostTypography {

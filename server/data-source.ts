@@ -186,6 +186,48 @@ function tempAttempts(target: string): Attempt[] {
   ];
 }
 
+const REPO_SEARCH_DEPTH = 3;
+/** Folders read while looking for repositories, so a chat opened in a huge folder stays quick. */
+const REPO_SEARCH_FOLDERS = 1000;
+
+/** Git repositories and worktrees below `root`, nearest first. */
+async function nestedRepos(root: string): Promise<string[]> {
+  const repos: string[] = [];
+  let level = [root];
+  let read = 0;
+  for (let depth = 0; depth <= REPO_SEARCH_DEPTH && level.length > 0; depth++) {
+    const folders = level.slice(0, REPO_SEARCH_FOLDERS - read);
+    read += folders.length;
+    const listed = await Promise.all(folders.map((folder) => readdir(folder, { withFileTypes: true }).catch(() => [])));
+    level = listed.flatMap((entries, index) => {
+      if (depth > 0 && entries.some((entry) => entry.name === ".git")) repos.push(folders[index]!);
+      return entries
+        .filter((entry) => entry.isDirectory() && entry.name !== ".git" && entry.name !== "node_modules")
+        .map((entry) => path.join(folders[index]!, entry.name));
+    });
+  }
+  return repos;
+}
+
+/**
+ * An agent that works in a repository below the folder its chat was opened in writes paths from that
+ * repository. Reads the file there when only one repository has it, or every copy is the same;
+ * otherwise names the copies. Null when none has it.
+ */
+async function readFromNestedRepo(workspace: string, requested: string, maxBytes: number): Promise<FileContent | null> {
+  const found: { target: string; file: FileContent }[] = [];
+  for (const repo of await nestedRepos(workspace)) {
+    const target = path.resolve(repo, requested);
+    if (!contains(repo, target) || !existsSync(target)) continue;
+    found.push({ target, file: await readConfinedFile(repo, target, requested, maxBytes, AGENT_REFUSAL) });
+  }
+  const first = found[0];
+  if (first === undefined) return null;
+  const same = found.every(({ file }) => file.ok && first.file.ok && file.content === first.file.content);
+  if (found.length === 1 || same) return first.file;
+  return { ok: false, error: `not in this chat's folder, but these differ; use one full path: ${found.map(({ target }) => target).join(", ")}` };
+}
+
 async function readAgentFile(
   paseo: PaseoApi,
   agentId: string,
@@ -228,6 +270,10 @@ async function readAgentFile(
     if (result.ok) return result;
     if (result.outsideRoot) return { ok: false, error: AGENT_REFUSAL };
     firstFailure ??= { ok: false, error: result.error };
+  }
+  const relative = !requested.startsWith("$") && !path.isAbsolute(expandHome(requested));
+  if (relative && workspaceCwd !== null && firstFailure?.ok === false && firstFailure.error === "file not found") {
+    return (await readFromNestedRepo(workspaceCwd, requested, maxBytes)) ?? firstFailure;
   }
   return firstFailure!;
 }

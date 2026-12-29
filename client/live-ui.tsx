@@ -21,7 +21,7 @@ import { composeReply } from "../shared/logic/reply";
 import { RenderNodes } from "./render";
 import { clearQueue, queueOf, setQueued as setQueuedFor, useReplyQueue } from "./reply-queue";
 import { answerThenDeliver, DISMISSED_ANSWER } from "../shared/logic/answer";
-import { UiRuntimeContext, useTypography, type UiRuntime } from "./runtime";
+import { UiRuntimeContext, useStableTheme, useTypography, type UiRuntime } from "./runtime";
 import { Text, TypographyProvider } from "./typography";
 import {
   canRenderWebIframe,
@@ -561,7 +561,7 @@ export function TimelineBlockItem({
   agentId,
   item,
   timestamp,
-  theme,
+  theme: hostTheme,
   layout,
   playAudio,
   workspaceLayout,
@@ -569,6 +569,8 @@ export function TimelineBlockItem({
   playAudio: UiRuntime["playAudio"];
   workspaceLayout?: WorkspaceLayout;
 }) {
+  // A new theme object would rebuild an app's iframe, restarting it, each time the reply grows.
+  const theme = useStableTheme(hostTheme);
   const paseo = usePaseo();
   const agent = useAgent(agentId, ({ cwd, workspaceId }) => ({ cwd, workspaceId }));
   const toast = useToast();
