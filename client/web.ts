@@ -153,7 +153,7 @@ const CSP =
 
 const BASE_STYLES = `*,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;background:transparent}
-html{color:var(--foreground);font-family:var(--font-ui,${DEFAULT_WEB_UI_FALLBACK});font-size:var(--font-size,14px);line-height:1.5}
+html{touch-action:manipulation;color:var(--foreground);font-family:var(--font-ui,${DEFAULT_WEB_UI_FALLBACK});font-size:var(--font-size,14px);line-height:1.5}
 code,kbd,pre,samp{font-family:var(--font-mono,${DEFAULT_WEB_MONO_FALLBACK});font-size:var(--code-font-size,12px)}
 img,video,canvas{max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit;margin:0}

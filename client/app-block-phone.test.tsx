@@ -63,6 +63,7 @@ describe("app block on a phone", () => {
     });
     const frame = r.root.findByType(Frame);
     expect(frame.props.html).toContain("--foreground:#abc");
+    expect(frame.props.html).toContain("touch-action:manipulation"); // no double-tap zoom
     expect(frame.props.html).toMatch(/<p>hi<\/p>$/);
     const before = frame.props.html;
     act(() => frame.props.onError({ type: "navigation", message: "blocked link" }));
