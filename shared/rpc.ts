@@ -250,4 +250,8 @@ export const genuiTextDataSchema = z.object({
   phase: z.enum(["streaming", "complete"]).optional(),
 });
 
+export const genuiRepairDataSchema = z.object({ text: z.string() });
+
+export type GenUiRepairData = z.infer<typeof genuiRepairDataSchema>;
+
 export type GenUiTextData = z.infer<typeof genuiTextDataSchema>;

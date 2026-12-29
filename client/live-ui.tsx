@@ -14,7 +14,7 @@ import {
   type Program,
 } from "../shared/core";
 import type { Action, Diagnostic, Value } from "../shared/core/types";
-import type { GenUiBlockData, GenUiTextData } from "../shared/rpc";
+import type { GenUiBlockData, GenUiRepairData, GenUiTextData } from "../shared/rpc";
 import { useAudioLoader, useImageLoader, useLoadedData, useTextLoader, type FileScope } from "./loaders";
 import { appTitle } from "../shared/logic/app-title";
 import { composeReply } from "../shared/logic/reply";
@@ -188,8 +188,10 @@ export function LiveUi({
       async run(actions) {
         try {
           for (const action of actions) await runAction(action);
+          return true;
         } catch (cause) {
           toast.error(cause instanceof Error ? cause.message : String(cause));
+          return false;
         }
       },
     }),
@@ -623,5 +625,34 @@ export function TimelineTextItem({
     <View testID="assistant-message">
       <Markdown>{revealed}</Markdown>
     </View>
+  );
+}
+
+/** The plugin's automatic fix-up request, as one muted line that opens to the full text. */
+export function TimelineRepairItem({ item, theme, layout }: PluginTimelineItemProps<GenUiRepairData>) {
+  const [open, setOpen] = useState(false);
+  const typography = useTypography(theme, layout.platform);
+  return (
+    <TypographyProvider value={typography}>
+      <View style={{ gap: 4 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          hitSlop={10}
+          onPress={() => setOpen((o) => !o)}
+          style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
+        >
+          <Icon name="Wrench" size={12} color={theme.colors.foregroundMuted} />
+          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12, flexShrink: 1 }}>
+            Gen-UI asked the agent to fix a card · {open ? "Hide" : "Details"}
+          </Text>
+        </Pressable>
+        {open ? (
+          <Text selectable style={{ color: theme.colors.foregroundMuted, fontFamily: typography.monoFont, fontSize: 11.5 }}>
+            {item.data.text}
+          </Text>
+        ) : null}
+      </View>
+    </TypographyProvider>
   );
 }

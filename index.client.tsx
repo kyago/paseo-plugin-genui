@@ -1,13 +1,16 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import React from "react";
+import { isRepairRequest } from "./shared/fallback";
 import { buildFullInstructions } from "./shared/instructions";
 import {
   appendDemoRpc,
   genuiBlockDataSchema,
+  genuiRepairDataSchema,
   genuiTextDataSchema,
 } from "./shared/rpc";
 import {
   GENUI_BLOCK_KIND,
+  GENUI_REPAIR_KIND,
   GENUI_TEXT_KIND,
   splitTimelineMessage,
 } from "./shared/segment";
@@ -16,7 +19,7 @@ import {
   GallerySidebarItem,
   GalleryWorkspacePanel,
 } from "./client/gallery";
-import { TimelineBlockItem, TimelineTextItem } from "./client/live-ui";
+import { TimelineBlockItem, TimelineRepairItem, TimelineTextItem } from "./client/live-ui";
 import type { WorkspaceLayout } from "./client/web";
 import { registerQueuePills } from "./client/queue-pill";
 import { GenUiSettingsScreen } from "./client/settings";
@@ -45,6 +48,23 @@ export default function contribute(client: PluginClientContext) {
     transform({ item, phase }) {
       return splitTimelineMessage(item.text, phase, item.messageId);
     },
+  });
+
+  // The plugin's own fix-up request is a user message to the agent; the user did not write it, so do not draw it as theirs.
+  client.addTimelineTransformer({
+    id: "genui-repair",
+    query: { itemType: "user_message" },
+    transform({ item }) {
+      if (!isRepairRequest(item.text)) return undefined;
+      return { items: [{ type: "plugin", kind: GENUI_REPAIR_KIND, version: 1, data: { text: item.text } }] };
+    },
+  });
+
+  client.addTimelineRenderer({
+    kind: GENUI_REPAIR_KIND,
+    version: 1,
+    schema: genuiRepairDataSchema,
+    Component: TimelineRepairItem,
   });
 
   client.addTimelineRenderer({

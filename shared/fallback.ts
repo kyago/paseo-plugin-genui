@@ -147,6 +147,12 @@ export async function checkSpec(
 }
 
 export const REPAIR_MARKER = "[genui]";
+const REPAIR_OPENING = `${REPAIR_MARKER} Your last reply has \`\`\`ui blocks the user sees as errors:`;
+
+/** True for the message the plugin itself sent to get broken blocks fixed. */
+export function isRepairRequest(text: string): boolean {
+  return text.startsWith(REPAIR_OPENING);
+}
 
 /**
  * The follow-up that asks the agent to rewrite the ```ui blocks of `reply` that fail, or null when they all render.
@@ -163,7 +169,7 @@ export async function repairRequest(reply: string | string[], load: Loader): Pro
   }
   if (failures.length === 0) return null;
   return [
-    `${REPAIR_MARKER} Your last reply has \`\`\`ui blocks the user sees as errors:`,
+    REPAIR_OPENING,
     ...failures,
     "Send the corrected blocks only, using components from the Inline UI reference. Do not explain the fix.",
   ].join("\n\n");

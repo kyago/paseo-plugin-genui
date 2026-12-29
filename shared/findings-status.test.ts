@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixAllMessage, needsFix, readFindings, statusCounts, statusSentence } from "./core/findings";
+import { fixAllMessage, fixSelectedMessage, needsFix, readFindings, statusCounts, statusSentence } from "./core/findings";
 
 // Findings shows fix buttons only for findings that still need a fix, and the status of each one.
 describe("Findings with statuses", () => {
@@ -21,6 +21,15 @@ describe("Findings with statuses", () => {
     expect(msg).toContain("Retry drops the payload");
     expect(msg).not.toContain("Lock never released");
     expect(msg).not.toContain("Typo in log line");
+  });
+
+  it("Fix selected names only the picked ones and how many are left out", () => {
+    const plain = readFindings(Array.from({ length: 60 }, (_, i) => ({ severity: "low", title: `Item ${i}.` })));
+    if (!plain.ok) throw new Error(plain.error);
+    const msg = fixSelectedMessage(plain.report.findings.slice(0, 50), 60, plain.report.scale);
+    expect(msg).toMatch(/^Fix only these 50 of 60 findings, leave the rest \(/);
+    expect(msg.split("\n")).toHaveLength(51);
+    expect(msg).not.toContain("Item 50");
   });
 
   it("says where each finding stands", () => {

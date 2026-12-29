@@ -18,6 +18,7 @@ import { groupOutdated, readDependencies } from "../../shared/core/dependencies"
 import {
   findingLocation,
   fixAllMessage,
+  fixSelectedMessage,
   fixThisMessage,
   hasLifecycle,
   isResolved,
@@ -45,6 +46,7 @@ import { finiteNumber, optionalText, text, type Props } from "../../shared/logic
 import { ErrorLine } from "../node-renderer";
 import { propsKey, toneColor, usePersistedState, useUiRuntime } from "../runtime";
 import { useItemFeedback } from "./feedback";
+import { CheckBox } from "./inputs";
 
 export function Logs({ props }: { props: Props }) {
   const { theme, monoFont } = useUiRuntime();
@@ -254,10 +256,14 @@ export function Findings({ props }: { props: Props }) {
     comments: props.comments === true,
     editable: props.editable === true,
   });
+  const [picks, setPicks] = usePersistedState<readonly number[]>(`fix-picks:${propsKey(props.items)}`, [], (stored) =>
+    Array.isArray(stored) ? stored.filter((v): v is number => typeof v === "number") : null,
+  );
   if (!parsed.ok) return <ErrorLine message={parsed.error} />;
   const { report } = parsed;
   // Only findings that still need a fix get fix buttons: a fixed, confirmed, rejected or won't-fix item is done.
   const open = report.findings.filter(needsFix);
+  const picked = report.findings.filter((item, idx) => picks.includes(idx) && needsFix(item));
   const lifecycle = hasLifecycle(report.findings);
   const counts = statusCounts(report.findings);
 
@@ -274,9 +280,12 @@ export function Findings({ props }: { props: Props }) {
         </View>
         {open.length > 1 ? (
           <Pressable
+            accessibilityRole="button"
             onPress={() => {
-              const msg = fixAllMessage(open, report.scale);
-              if (msg) void run([{ kind: "action", type: "send", text: msg }]);
+              const msg = picked.length > 0 ? fixSelectedMessage(picked, open.length, report.scale) : fixAllMessage(open, report.scale);
+              void run([{ kind: "action", type: "send", text: msg }]).then((sent) => {
+                if (sent) setPicks([]);
+              });
             }}
             style={{
               paddingHorizontal: 10,
@@ -286,7 +295,7 @@ export function Findings({ props }: { props: Props }) {
             }}
           >
             <Text style={{ color: theme.colors.accentForeground, fontSize: 11.5, fontWeight: "600" }}>
-              Fix all
+              {picked.length > 0 ? `Fix ${picked.length} selected` : "Fix all"}
             </Text>
           </Pressable>
         ) : null}
@@ -314,6 +323,17 @@ export function Findings({ props }: { props: Props }) {
             }}
           >
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              {open.length > 1 && needsFix(item) ? (
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={`Select "${shown.title}" to fix`}
+                  accessibilityState={{ checked: picks.includes(idx) }}
+                  hitSlop={12}
+                  onPress={() => setPicks((previous) => (previous.includes(idx) ? previous.filter((i) => i !== idx) : [...previous, idx]))}
+                >
+                  <CheckBox checked={picks.includes(idx)} />
+                </Pressable>
+              ) : null}
               <Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600", flex: 1 }}>
                 {shown.title}
               </Text>

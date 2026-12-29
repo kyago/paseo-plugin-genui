@@ -145,9 +145,13 @@ export default function contribute(server: PluginServerContext) {
     turnStart.set(event.agent.id, last ? last.seqEnd : 0);
   });
 
+  // Agents whose current turn answers a repair request. The timeline check below alone misses it when a long turn pushes the request out of the page.
+  const repairing = new Set<string>();
+
   // A ```ui block that fails shows the user an error box. Send the errors back so the
   // agent rewrites the block; one attempt per user message, so a failed fix cannot loop.
   server.on("agent.turn_ended", async (event, { paseo }) => {
+    if (repairing.delete(event.agent.id)) return;
     if (event.outcome.kind !== "completed" || event.agent.parentAgentId) return;
     const current = await settings.read();
     if (current.status === "ready" && (!current.values.autoInstructions || !current.values.autoRepair)) return;
@@ -161,7 +165,14 @@ export default function contribute(server: PluginServerContext) {
     if (lastUser >= 0 && items[lastUser].type === "user_message" && items[lastUser].text.startsWith(REPAIR_MARKER)) return;
     const reply = turnReply(page.entries, start);
     const request = await repairRequest(reply, (req) => loadAgentFile(paseo, event.agent.id, req.path, req));
-    if (request !== null) await agent.send(request);
+    if (request === null) return;
+    repairing.add(event.agent.id);
+    try {
+      await agent.send(request);
+    } catch (error) {
+      repairing.delete(event.agent.id);
+      throw error;
+    }
   });
 
   // render_ui only reads files the plugin may already read and adds UI to the chat, so it needs no prompt.

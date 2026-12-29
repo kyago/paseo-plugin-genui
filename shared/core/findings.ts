@@ -1052,13 +1052,14 @@ export function fixAllMessage(
   scale: SeverityScale,
   path: (item: Finding) => string | null = (item) => item.file,
   subject: string | null = null,
+  maxLines = FIX_ALL_LINES,
 ): string {
   const sorted = sortFindings(findings);
   const counts = countSeverities(sorted);
   const breakdown = SEVERITIES.filter((severity) => counts[severity] > 0)
     .map((severity) => severityCount(severity, scale, counts[severity]))
     .join(", ");
-  const lines = sorted.slice(0, FIX_ALL_LINES).map((item) => {
+  const lines = sorted.slice(0, maxLines).map((item) => {
     const where = findingLocation(item, path(item));
     const rule = item.rule === null ? "" : ` (${item.rule})`;
     const deferred = item.status === "deferred" ? ` — deferred to ${item.owner ?? "another owner"}` : "";
@@ -1072,6 +1073,14 @@ export function fixAllMessage(
     ...lines,
     ...(more > 0 ? [`… and ${more} more`] : []),
   ].join("\n");
+}
+
+/** What "Fix N selected" sends: the picked findings only, all listed, saying how many are left out. */
+export function fixSelectedMessage(picked: readonly Finding[], total: number, scale: SeverityScale): string {
+  return fixAllMessage(picked, scale, undefined, null, picked.length).replace(
+    /^Fix all \d+ (?:open )?findings?/,
+    `Fix only these ${picked.length} of ${total} findings, leave the rest`,
+  );
 }
 
 // ---------------------------------------------------------------------------

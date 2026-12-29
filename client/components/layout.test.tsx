@@ -47,7 +47,7 @@ const queued = new Map<string, string>();
 function runtime() {
   return {
     setValue: () => undefined,
-    run: async () => undefined,
+    run: async () => true,
     openFile: null,
     loadImage: null,
     readText: null,

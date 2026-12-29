@@ -3,6 +3,7 @@ import { findFences } from "./fallback";
 
 export const GENUI_BLOCK_KIND = "genui-block";
 export const GENUI_TEXT_KIND = "genui-text";
+export const GENUI_REPAIR_KIND = "genui-repair";
 
 export type MessageSegment =
   | { readonly kind: "text"; readonly text: string }

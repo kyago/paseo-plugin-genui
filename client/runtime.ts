@@ -16,7 +16,8 @@ export type TextFile =
 
 export interface UiRuntime {
   setValue(name: string, value: Value): void;
-  run(actions: readonly Action[]): Promise<void>;
+  /** Resolves to false when an action failed (the user has seen a toast). */
+  run(actions: readonly Action[]): Promise<boolean>;
   openFile: ((path: string, line?: number) => boolean | Promise<boolean>) | null;
   loadImage: ((src: string) => Promise<ImageUrl>) | null;
   readText: ((path: string) => Promise<TextFile>) | null;

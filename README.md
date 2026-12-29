@@ -51,6 +51,8 @@ If ```ui blocks show as raw code while `render_ui` cards render, another plugin 
 
 ## Replies you build
 
+`Findings` has a checkbox on each open finding: pick some and press **Fix N selected** to ask for only those.
+
 Cards can collect a reply before anything is sent. A button with `Queue(text)` adds its text to your reply instead of sending it. `comments: true` adds a Comment action to each item of a Plan, Steps, List, Table, Findings, Decision or OptionCards, and `editable: true` lets you rewrite an item's text. `Other()` opens a box for anything the agent did not offer. A pill in the composer shows what is queued; the next Send, or Send now in the pill, sends it all as one message.
 
 ## Components (88 across 10 groups)
