@@ -1,6 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { openExternalUrl, useAgent, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Icon, copyText, useRevealedText, useToast } from "@getpaseo/plugin/client/react-native";
+import * as hostUi from "@getpaseo/plugin/client/ui";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -24,6 +25,7 @@ import { answerThenDeliver, DISMISSED_ANSWER } from "../shared/logic/answer";
 import { UiRuntimeContext, useStableTheme, useTypography, type UiRuntime } from "./runtime";
 import { Text, TypographyProvider } from "./typography";
 import {
+  buildAppStyles,
   canRenderWebIframe,
   mountSandboxedAppIframe,
   openWorkspaceFile,
@@ -290,7 +292,7 @@ function SourceFooter({
             style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44 }}
           >
             <Icon name="Code" size={11} color={theme.colors.foregroundMuted} />
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+            <Text selectable={false} style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
               {open ? "Hide source" : "Source"}
               {fileCount > 0 ? ` (${fileCount} file${fileCount === 1 ? "" : "s"})` : ""}
             </Text>
@@ -353,6 +355,12 @@ function SourceFooter({
   );
 }
 
+// Paseo's sandboxed WebView. Older Paseo versions, and the SDK types this repo builds with, lack it.
+type HostHtmlFrame = React.ComponentType<{
+  html: string;
+  onError?(event: { type: string; message: string }): void;
+}>;
+
 export function AppBlockView({
   html,
   complete,
@@ -369,14 +377,15 @@ export function AppBlockView({
   const [height, setHeight] = useState(180);
   const [error, setError] = useState<string | null>(null);
   const webSupported = canRenderWebIframe();
+  const HtmlFrame = webSupported ? undefined : (hostUi as { HtmlFrame?: HostHtmlFrame }).HtmlFrame;
   const typography = useTypography(theme, platform);
   const typographyRef = useRef(typography);
   typographyRef.current = typography;
   const monoFont = typography.monoFont;
 
   useEffect(() => {
-    if (!complete || !webSupported || !containerRef.current) return;
     setError(null);
+    if (!complete || !webSupported || !containerRef.current) return;
     const handle = mountSandboxedAppIframe(containerRef.current, {
       html,
       theme,
@@ -429,13 +438,20 @@ export function AppBlockView({
         >
           {webSupported ? (
             <View ref={containerRef} style={{ width: "100%", minHeight: height }} />
+          ) : HtmlFrame ? (
+            <HtmlFrame
+              html={`${buildAppStyles(theme, typography)}\n${html}`}
+              onError={(event) => {
+                if (event.type === "script" || event.type === "load") setError(event.message);
+              }}
+            />
           ) : (
             <View style={{ gap: 4 }}>
               <Text style={{ color: theme.colors.foreground, fontSize: 14, fontWeight: "600" }}>
                 {appTitle(html)}
               </Text>
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-                Open on desktop to run this app.
+                Update Paseo or open on desktop to run this app.
               </Text>
             </View>
           )}
@@ -645,7 +661,7 @@ export function TimelineRepairItem({ item, theme, layout }: PluginTimelineItemPr
           style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 }}
         >
           <Icon name="Wrench" size={12} color={theme.colors.foregroundMuted} />
-          <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12, flexShrink: 1 }}>
+          <Text selectable={false} style={{ color: theme.colors.foregroundMuted, fontSize: 12, flexShrink: 1 }}>
             Gen-UI asked the agent to fix a card · {open ? "Hide" : "Details"}
           </Text>
         </Pressable>

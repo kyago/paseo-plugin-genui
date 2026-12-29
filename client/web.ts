@@ -190,7 +190,8 @@ function buildTypographyVars(typography?: HostTypography): Record<string, string
   };
 }
 
-function buildSrcdoc(html: string, theme: PluginTheme, typography?: HostTypography): string {
+/** Base styles plus the host theme and fonts as CSS variables, shared by every app frame. */
+export function buildAppStyles(theme: PluginTheme, typography?: HostTypography): string {
   const c = theme.colors;
   const typoVars = buildTypographyVars(typography);
   const vars = [
@@ -209,13 +210,15 @@ function buildSrcdoc(html: string, theme: PluginTheme, typography?: HostTypograp
     `--destructive:${c.statusDanger}`,
     ...Object.entries(typoVars).map(([k, v]) => `${k}:${v}`),
   ].join(";");
+  return "<style>" + BASE_STYLES + '</style>\n<style id="genui-theme">:root{' + vars + "}</style>";
+}
+
+function buildSrcdoc(html: string, theme: PluginTheme, typography?: HostTypography): string {
   const doctype = "<!doctype html>";
   const metaCsp = '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">';
   const metaVp = '<meta name="viewport" content="width=device-width,initial-scale=1">';
-  const styleBase = "<style>" + BASE_STYLES + "</style>";
-  const styleTheme = '<style id="genui-theme">:root{' + vars + "}</style>";
   const scriptBoot = "<script>" + BOOTSTRAP + "</script>";
-  return [doctype, metaCsp, metaVp, styleBase, styleTheme, scriptBoot, html].join("\n");
+  return [doctype, metaCsp, metaVp, buildAppStyles(theme, typography), scriptBoot, html].join("\n");
 }
 
 export interface SandboxedAppHandle {
