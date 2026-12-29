@@ -257,6 +257,24 @@ describe("paseo-plugin-genui core, instructions, and gallery", () => {
     expect(streamCompile.program).not.toBeNull();
   });
 
+  it.each([
+    'Card("C", [Text("a"), Chart("bar", ["x", "y"], {A: [1, 20], B: {values: [3, 4], tone: "good"}}, unit: "ms"), Text("b")])',
+    'Chart("line", ["x", "y"], [1, 20])',
+    'c = Chart("bar", ["x"], {A: [1]})\nCard("C", [c])',
+  ])("shows a streaming chart only once its call is closed: %s", (source) => {
+    const charts = new Set<string>();
+    for (let end = 1; end <= source.length; end++) {
+      const { program } = compileStreaming(source.slice(0, end));
+      if (program === null) continue;
+      JSON.stringify(evaluate(program, {}).roots, (_, value) => {
+        expect(value?.type).not.toBe("Error");
+        if (value?.type === "Chart") charts.add(JSON.stringify(value.props));
+        return value;
+      });
+    }
+    expect(charts.size).toBe(1);
+  });
+
   it("renders replies containing ui and app blocks to plain markdown", async () => {
     const reply = [
       "Summary sentence.",

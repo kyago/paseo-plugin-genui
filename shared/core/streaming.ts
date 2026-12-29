@@ -22,7 +22,9 @@ interface Cut {
  * bracket, or at a top-level statement separator), drop trailing commas and
  * any unterminated string/template/comment, and append closers for every open
  * bracket in order. Tries cut points from the end backwards (at most 12) and
- * returns the first prefix that compiles, with `complete: false` and the FULL
+ * never cuts inside a `Chart(…)`: a partial one shows an error or rescales on
+ * every value, so a chart appears once its call is closed. Returns the first
+ * prefix that compiles, with `complete: false` and the FULL
  * source's diagnostics (so a finished-but-broken spec can still be reported).
  * `program` is null only when no prefix compiles (e.g. only state
  * declarations so far, or empty).
@@ -53,7 +55,10 @@ function lastCuts(source: string): Cut[] {
   let closers = "";
   /** Code since the last cut, so blank lines add no duplicate cut. */
   let pending = false;
+  /** Bracket depth outside the open `Chart(` call, or -1 when not in one. */
+  let chartDepth = -1;
   const record = (end: number) => {
+    if (chartDepth !== -1) return;
     cuts.push({ end, closers });
     if (cuts.length > MAX_ATTEMPTS) cuts.shift();
     pending = false;
@@ -67,10 +72,14 @@ function lastCuts(source: string): Cut[] {
       pending ||= c !== "/";
       i = end - 1;
     } else if (c === "(" || c === "[" || c === "{") {
+      if (c === "(" && chartDepth === -1 && /(?<![\w$.])Chart\s*$/.test(source.slice(Math.max(0, i - 20), i))) {
+        chartDepth = closers.length;
+      }
       closers = CLOSER[c] + closers;
       record(i + 1);
     } else if (c === ")" || c === "]" || c === "}") {
       closers = closers.slice(1);
+      if (closers.length === chartDepth) chartDepth = -1;
       pending = true;
     } else if (c === ",") {
       record(i);
