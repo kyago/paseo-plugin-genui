@@ -176,6 +176,7 @@ export function LiveUi({
       playAudio,
       answer,
       dismiss: () => storeAnswer(DISMISSED_ANSWER),
+      reopen: () => storeAnswer(null),
       queue,
       setQueued,
       queued: (id) => queue.find((item) => item.id === `${queuePrefix}:${id}`)?.text ?? null,

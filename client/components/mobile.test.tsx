@@ -35,7 +35,7 @@ vi.mock("@getpaseo/plugin/client", () => ({ openExternalUrl: () => undefined }))
 
 const { UiRuntimeContext } = await import("../runtime");
 const { Calendar } = await import("./data");
-const { Select } = await import("./inputs");
+const { Form, Select } = await import("./inputs");
 const { monthAgenda, parseEvents } = await import("../../shared/logic/explain-logic");
 
 const setValue = vi.fn();
@@ -101,5 +101,17 @@ describe("Select", () => {
     expect(select.props.value).toBe("1");
     act(() => select.props.onChange({ target: { value: "0" } }));
     expect(setValue).toHaveBeenLastCalledWith("x", "a");
+  });
+});
+
+describe("Form", () => {
+  it("offers Edit after a submit, which reopens the form", () => {
+    const reopen = vi.fn();
+    const submitted = render(<Form props={{ children: [] } as never} />, { compact: false, platform: "web", answer: "sent", reopen } as never);
+    expect(texts(submitted)).toEqual(["Submitted", "Edit"]);
+    act(() => (submitted.root.findByProps({ accessibilityLabel: "Edit and send again" }).props.onPress as () => void)());
+    expect(reopen).toHaveBeenCalledOnce();
+    const open = render(<Form props={{ children: [] } as never} />, { compact: false, platform: "web", answer: null } as never);
+    expect(texts(open)).toEqual(["Submit", "Dismiss"]);
   });
 });

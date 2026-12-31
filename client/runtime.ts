@@ -26,6 +26,8 @@ export interface UiRuntime {
   answer: string | null;
   /** Closes this block without sending anything. */
   dismiss(): void;
+  /** Clears this block's answer, so a submitted or dismissed form can be changed and sent again. */
+  reopen?(): void;
   /** The reply being built across this chat's UIs; the next send carries it. */
   queue: readonly QueuedReply[];
   /** Adds, replaces or (null) removes this block's queue entry `id`. */

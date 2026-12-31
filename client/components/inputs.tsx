@@ -1091,7 +1091,7 @@ export function ButtonGroup({ buttons }: { buttons: readonly GroupedButton[] }) 
 }
 
 export function Form({ props }: { props: Props }) {
-  const { theme, run, answer, dismiss } = useUiRuntime();
+  const { theme, run, answer, dismiss, reopen } = useUiRuntime();
   const children = nodes(props.children);
   const submitLabel = optionalText(props.submit) ?? "Submit";
   const formNode: UiNode = { kind: "node", type: "Form", key: "form", props };
@@ -1102,6 +1102,10 @@ export function Form({ props }: { props: Props }) {
       {answer ? (
         <View
           style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 14,
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: 6,
@@ -1113,6 +1117,11 @@ export function Form({ props }: { props: Props }) {
           ) : (
             <Text style={{ color: theme.colors.statusSuccess, fontSize: 12 }}>Submitted</Text>
           )}
+          {reopen ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit and send again" onPress={reopen}>
+              <Text selectable={false} style={{ color: theme.colors.accent, fontSize: 12.5 }}>Edit</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
