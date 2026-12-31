@@ -1,4 +1,4 @@
-import React, { Component, type ComponentClass, type ComponentType, type ReactNode } from "react";
+import React, { Component, memo, type ComponentClass, type ComponentType, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { ComponentName } from "../shared/core/catalog";
 import { defineClass } from "../shared/core/define-class";
@@ -71,7 +71,17 @@ export function LoadingPlaceholder({
   );
 }
 
-export function RenderNode({ node }: { node: UiNode }): ReactNode {
+/**
+ * Every state change re-evaluates the whole program into new node objects. A node whose evaluated
+ * props did not change keeps its last render, so typing in one field does not redraw the images,
+ * charts and diagrams beside it. Props are plain JSON values, so their text decides equality.
+ */
+export const RenderNode = memo(
+  RenderNodeInner,
+  (previous, next) => previous.node === next.node || JSON.stringify(previous.node) === JSON.stringify(next.node),
+);
+
+function RenderNodeInner({ node }: { node: UiNode }): ReactNode {
   if (node.type === "Error") return <ErrorLine message={text(node.props.message)} />;
   if (node.type === "Loading") {
     return (

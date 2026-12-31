@@ -1,7 +1,7 @@
 import { Icon as PaseoIcon, Modal, copyText, useToast } from "@getpaseo/plugin/client/react-native";
 import { ImageLightbox } from "./image-lightbox";
 import { ExternalLink } from "@getpaseo/plugin/client/ui";
-import React, { useContext, useEffect, useState } from "react";
+import React, { memo, useContext, useEffect, useState } from "react";
 import { Image as RNImage, Platform, Pressable, StyleSheet, View } from "react-native";
 import { NonSelectable, Text as RNText } from "../typography";
 import { keyValuePairs } from "../../shared/logic/content-model";
@@ -239,7 +239,10 @@ export function KeyValue({ props }: { props: Props }) {
   );
 }
 
-export function LoadedImageView({
+/** Memoized: a parent's own state (an item comment being typed) must not redraw a multi-megabyte data URL. */
+export const LoadedImageView = memo(LoadedImageViewInner);
+
+function LoadedImageViewInner({
   src,
   alt,
   height = 200,
