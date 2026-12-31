@@ -258,16 +258,22 @@ function LoadedImageViewInner({
   const [state, setState] = useState<ImageUrl | null>(null);
   const [zoomed, setZoomed] = useState(false);
 
+  // A load that fails (the connection dropped mid-request) is tried again: twice on its own, then on a tap.
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!loadImage || !src) return;
     let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     void loadImage(src).then((res) => {
-      if (live) setState(res);
+      if (!live) return;
+      setState(res);
+      if (!res.ok && !res.off && attempt < 2) timer = setTimeout(() => setAttempt(attempt + 1), 1500 * (attempt + 1));
     });
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [loadImage, src]);
+  }, [loadImage, src, attempt]);
 
   if (!src) return <ErrorLine message="Image src is empty" />;
   if (state === null) {
@@ -287,7 +293,14 @@ function LoadedImageViewInner({
   }
   if (!state.ok) {
     return (
-      <View
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Retry loading the image"
+        disabled={state.off}
+        onPress={() => {
+          setState(null);
+          setAttempt((n) => n + 1);
+        }}
         style={{
           borderRadius: 8,
           borderWidth: StyleSheet.hairlineWidth,
@@ -297,9 +310,9 @@ function LoadedImageViewInner({
         }}
       >
         <RNText style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
-          {state.error} ({src})
+          {state.error} ({src}){state.off ? "" : " · Tap to retry"}
         </RNText>
-      </View>
+      </Pressable>
     );
   }
 
