@@ -16,6 +16,7 @@ import {
   galleryImageRpc,
   loadAudioRpc,
   loadDataRpc,
+  loadImageBytesRpc,
   loadImageRpc,
   projectChangesRpc,
   projectCommitsRpc,
@@ -31,7 +32,10 @@ import {
   type FoundImage,
   type Located,
 } from "../shared/rpc";
+import { Platform } from "react-native";
+import { decodeImageFrame, IMAGE_MIME } from "../shared/logic/image-frame";
 import type { ImageUrl, TextFile } from "./runtime";
+import { blobUrl, revokeBlobUrl } from "./web";
 
 export type FileScope = { readonly agentId: string } | "gallery";
 
@@ -61,6 +65,7 @@ function rememberLoaded(key: string, loaded: LoadedData): void {
 export function useLoaders(scope: FileScope): Loaders {
   const loadData = useRpc(loadDataRpc);
   const loadImage = useRpc(loadImageRpc);
+  const loadImageBytes = useRpc(loadImageBytesRpc);
   const loadAudio = useRpc(loadAudioRpc);
   const galleryData = useRpc(galleryDataRpc);
   const galleryImage = useRpc(galleryImageRpc);
@@ -70,10 +75,25 @@ export function useLoaders(scope: FileScope): Loaders {
   const agentId = scope === "gallery" ? null : scope.agentId;
 
   return useMemo(() => {
+    // Web and desktop take the bytes and show them from a blob: URL: no base64, and no 5 MB limit.
+    // Anything that fails there (an older host, a missing file) falls to the base64 RPC, whose
+    // answer carries the error to show. Phones have no blob: URLs and use that RPC directly.
     const fileImage: Loaders["image"] =
       agentId === null
         ? (path) => galleryImage({ path })
-        : (path) => loadImage({ agentId, path });
+        : async (path) => {
+            const type = IMAGE_MIME[/\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
+            if (Platform.OS === "web" && type !== undefined) {
+              try {
+                const { file, width, height } = decodeImageFrame(await loadImageBytes({ agentId, path }));
+                const url = blobUrl(file, type);
+                if (url !== null) return { ok: true, dataUrl: url, width, height };
+              } catch {
+                // Falls through.
+              }
+            }
+            return loadImage({ agentId, path });
+          };
     return {
       data:
         agentId === null
@@ -85,7 +105,7 @@ export function useLoaders(scope: FileScope): Loaders {
           ? (path) => galleryAudio({ path })
           : (path) => loadAudio({ agentId, path }),
     };
-  }, [agentId, galleryAudio, galleryData, galleryImage, loadAudio, loadData, loadImage, webImage]);
+  }, [agentId, galleryAudio, galleryData, galleryImage, loadAudio, loadData, loadImage, loadImageBytes, webImage]);
 }
 
 export function useLoadedData(scope: FileScope, program: Program | null): ReadonlyMap<string, LoadedData> {
@@ -133,6 +153,17 @@ export function useLoadedData(scope: FileScope, program: Program | null): Readon
 export function useImageLoader(scope: FileScope): (src: string) => Promise<ImageUrl> {
   const loaders = useLoaders(scope);
   const images = useRef(new Map<string, Promise<ImageUrl>>());
+  // The blob: URLs this block made live as long as it does.
+  useEffect(
+    () => () => {
+      for (const pending of images.current.values()) {
+        void pending.then((image) => {
+          if (image.ok && image.url.startsWith("blob:")) revokeBlobUrl(image.url);
+        });
+      }
+    },
+    [],
+  );
   return useCallback(
     (src: string) => {
       const cached = images.current.get(src);

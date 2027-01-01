@@ -6,12 +6,15 @@ import { fileURLToPath } from "node:url";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
 import { collectLoads, compile, parseDataFile, type LoadedData } from "../shared/core";
 import { COMPONENTS, componentSignature, type ComponentName } from "../shared/core/catalog";
+import { encodeImageFrame } from "../shared/logic/image-frame";
 import { imageSize } from "./web/image";
 
 type PaseoApi = PluginHandlerContext["paseo"];
 
 export const MAX_DATA_BYTES = 2 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** For images sent as bytes: one binary RPC value carries just under 100 MiB. */
+export const MAX_IMAGE_FRAME_BYTES = 64 * 1024 * 1024;
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 const BB_STORAGE_PREFIX = "$BB_THREAD_STORAGE/";
@@ -327,6 +330,18 @@ export function loadAgentImage(
     MAX_IMAGE_BYTES,
     "images",
   );
+}
+
+/** The image as an `encodeImageFrame` value. Throws the message `loadAgentImage` would return as an error. */
+export async function loadAgentImageFrame(paseo: PaseoApi, agentId: string, requested: string): Promise<Uint8Array<ArrayBuffer>> {
+  const extension = /\.([^./\\]+)$/.exec(requested)?.[1]?.toLowerCase();
+  if (extension === undefined || !Object.hasOwn(IMAGE_TYPES, extension)) {
+    throw new Error(`only ${Object.keys(IMAGE_TYPES).join(", ")} images can be shown`);
+  }
+  const file = await readAgentFile(paseo, agentId, requested, MAX_IMAGE_FRAME_BYTES);
+  if (!file.ok) throw new Error(file.error);
+  const bytes = Buffer.from(file.content, file.encoding);
+  return encodeImageFrame(bytes, imageSize(bytes));
 }
 
 export function loadAgentAudio(

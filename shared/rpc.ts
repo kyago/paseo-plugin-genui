@@ -73,6 +73,13 @@ export const loadImageRpc = defineRpc({
   output: loadedImageSchema,
 });
 
+/** The image as an `encodeImageFrame` value, with no base64. Throws where `genui.load_image` would return an error. */
+export const loadImageBytesRpc = defineRpc({
+  name: "genui.load_image_bytes",
+  input: z.object({ agentId: agentIdSchema, path: filePath }),
+  output: z.instanceof(Uint8Array),
+});
+
 export const loadAudioRpc = defineRpc({
   name: "genui.load_audio",
   input: z.object({ agentId: agentIdSchema, path: filePath }),

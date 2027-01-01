@@ -20,6 +20,7 @@ import {
   galleryListRpc,
   loadAudioRpc,
   loadDataRpc,
+  loadImageBytesRpc,
   loadImageRpc,
   projectChangesRpc,
   projectCommitsRpc,
@@ -46,6 +47,7 @@ import {
   loadAgentAudio,
   loadAgentFile,
   loadAgentImage,
+  loadAgentImageFrame,
   loadGalleryAudio,
   loadGalleryFile,
   loadGalleryImage,
@@ -214,6 +216,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(loadImageRpc, ({ agentId, path }, { paseo }) =>
     loadAgentImage(paseo, agentId, path),
   );
+  server.handle(loadImageBytesRpc, ({ agentId, path }, { paseo }) => loadAgentImageFrame(paseo, agentId, path));
   server.handle(loadAudioRpc, ({ agentId, path }, { paseo }) =>
     loadAgentAudio(paseo, agentId, path),
   );

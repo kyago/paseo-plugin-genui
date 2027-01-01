@@ -95,6 +95,17 @@ interface WebGlobal {
   readonly PopStateEvent?: new (type: "popstate") => unknown;
 }
 
+/** A blob: URL of these bytes, or null off the web. The caller revokes it with `revokeBlobUrl`. */
+export function blobUrl(bytes: Uint8Array, type: string): string | null {
+  const web = getWeb() as unknown as { Blob?: new (parts: unknown[], options: { type: string }) => unknown; URL?: { createObjectURL?(blob: unknown): string } } | null;
+  if (!web?.Blob || !web.URL?.createObjectURL) return null;
+  return web.URL.createObjectURL(new web.Blob([bytes], { type }));
+}
+
+export function revokeBlobUrl(url: string): void {
+  (getWeb() as unknown as { URL?: { revokeObjectURL?(url: string): void } } | null)?.URL?.revokeObjectURL?.(url);
+}
+
 const memoryStore = new Map<string, string>();
 // Keys whose last localStorage write failed (quota): their newest value lives
 // only in memoryStore, so reads must take it from there, not the stale copy.
